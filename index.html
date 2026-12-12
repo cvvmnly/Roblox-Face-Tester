@@ -38,12 +38,14 @@
     input[type="file"] { font-size: 0.8rem; color: #cbd2df; }
     input[type="range"] { width: 100%; accent-color: #3b82f6; }
     input[type="color"] { width: 100%; height: 34px; border: none; border-radius: 4px; background: none; cursor: pointer; }
-    .swatches { display: flex; gap: 6px; margin-top: 4px; }
+    select { width: 100%; background: #30343d; color: #f0f2f5; border: 0; border-radius: 6px; padding: 8px; font-size: 0.9rem; }
+    .swatches { display: grid; grid-template-columns: repeat(4, 40px); gap: 8px; margin-top: 4px; }
     .swatch {
-      width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff3;
+      width: 40px; height: 40px; padding: 0; border-radius: 4px; border: 1px solid #fff6;
       cursor: pointer; transition: transform 0.1s;
     }
     .swatch:hover { transform: scale(1.1); }
+    .swatch[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 2px; }
     button {
       background: #3b82f6; color: white; border: none; padding: 10px;
       border-radius: 6px; font-weight: 600; cursor: pointer;
@@ -81,14 +83,13 @@
     <div class="control-group">
       <label for="skinColor">Head Skin Tone</label>
       <input type="color" id="skinColor" value="#f5cd30" />
-      <div class="swatches">
-        <div class="swatch" style="background:#f5cd30" title="Classic Yellow" data-color="#f5cd30"></div>
-        <div class="swatch" style="background:#f8d9c6" title="Light" data-color="#f8d9c6"></div>
-        <div class="swatch" style="background:#e0ac8b" title="Medium" data-color="#e0ac8b"></div>
-        <div class="swatch" style="background:#a36b4f" title="Tan" data-color="#a36b4f"></div>
-        <div class="swatch" style="background:#5c3c2e" title="Dark" data-color="#5c3c2e"></div>
-        <div class="swatch" style="background:#a3a2a5" title="Grey" data-color="#a3a2a5"></div>
-      </div>
+      <label for="skinPalette">Palette set</label>
+      <select id="skinPalette">
+        <option value="classic">Classic (6)</option>
+        <option value="palette1">Skin palette 1 (24)</option>
+        <option value="palette2">Skin palette 2 (12)</option>
+      </select>
+      <div class="swatches" id="swatches" role="group" aria-label="Skin tone colors"></div>
     </div>
 
     <div class="control-group">
@@ -296,17 +297,66 @@
     });
 
     const skinInput = document.getElementById('skinColor');
+    const skinPaletteSelect = document.getElementById('skinPalette');
+    const swatches = document.getElementById('swatches');
+    const skinPalettes = {
+      classic: [
+        { name: 'Classic yellow', color: '#f5cd30' },
+        { name: 'Light', color: '#f8d9c6' },
+        { name: 'Medium', color: '#e0ac8b' },
+        { name: 'Tan', color: '#a36b4f' },
+        { name: 'Dark', color: '#5c3c2e' },
+        { name: 'Grey', color: '#a3a2a5' }
+      ],
+      palette1: [
+        '#FFEBC9', '#F8DCB4', '#F0CEA0', '#E7BF8F',
+        '#DDB07E', '#D1A16D', '#C2915C', '#B1804C',
+        '#9E6F3E', '#895E32', '#724D28', '#593C1F',
+        '#FFE3C5', '#FAD2B2', '#F0C09A', '#E5AE85',
+        '#D89B73', '#C6865E', '#B3744E', '#9B623F',
+        '#825234', '#6B422A', '#523321', '#3A2519'
+      ].map((color) => ({ name: 'Skin tone', color })),
+      palette2: [
+        '#FCE5CE', '#F5D4BA', '#EBC2A6', '#DFB091',
+        '#D19E7D', '#C18C6A', '#AF7A58', '#9A6948',
+        '#84583A', '#6D472E', '#553824', '#3E2A1C'
+      ].map((color) => ({ name: 'Skin tone', color }))
+    };
+
+    function updateSwatchSelection() {
+      swatches.querySelectorAll('.swatch').forEach((swatch) => {
+        swatch.setAttribute('aria-pressed', String(swatch.dataset.color === state.skinColor));
+      });
+    }
+
+    function renderSwatches() {
+      swatches.replaceChildren();
+      skinPalettes[skinPaletteSelect.value].forEach(({ name, color }) => {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.className = 'swatch';
+        swatch.style.backgroundColor = color;
+        swatch.dataset.color = color;
+        swatch.title = `${name} ${color}`;
+        swatch.setAttribute('aria-label', `${name} ${color}`);
+        swatch.addEventListener('click', () => {
+          state.skinColor = color;
+          skinInput.value = color;
+          updateTexture();
+          updateSwatchSelection();
+        });
+        swatches.appendChild(swatch);
+      });
+      updateSwatchSelection();
+    }
+
+    skinPaletteSelect.addEventListener('change', renderSwatches);
+    renderSwatches();
+
     skinInput.addEventListener('input', (e) => {
       state.skinColor = e.target.value;
       updateTexture();
-    });
-
-    document.querySelectorAll('.swatch').forEach(sw => {
-      sw.addEventListener('click', () => {
-        state.skinColor = sw.dataset.color;
-        skinInput.value = state.skinColor;
-        updateTexture();
-      });
+      updateSwatchSelection();
     });
 
     document.getElementById('scaleRange').addEventListener('input', (e) => {
