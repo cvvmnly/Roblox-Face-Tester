@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roblox 3D Face Decal Tester</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      display: flex;
+      height: 100vh;
+      background: #121418;
+      color: #f0f2f5;
+      overflow: hidden;
+    }
+    #sidebar {
+      width: 320px;
+      background: #1b1e24;
+      padding: 20px;
+      border-right: 1px solid #2c313a;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    h1 { font-size: 1.15rem; margin: 0 0 4px; }
+    p.sub { font-size: 0.82rem; color: #9aa3b2; margin: 0; }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #232730;
+      padding: 12px;
+      border-radius: 8px;
+    }
+    label { font-size: 0.82rem; font-weight: 600; display: flex; justify-content: space-between; }
+    input[type="file"] { font-size: 0.8rem; color: #cbd2df; }
+    input[type="range"] { width: 100%; accent-color: #3b82f6; }
+    input[type="color"] { width: 100%; height: 34px; border: none; border-radius: 4px; background: none; cursor: pointer; }
+    .swatches { display: flex; gap: 6px; margin-top: 4px; }
+    .swatch {
+      width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff3;
+      cursor: pointer; transition: transform 0.1s;
+    }
+    .swatch:hover { transform: scale(1.1); }
+    button {
+      background: #3b82f6; color: white; border: none; padding: 10px;
+      border-radius: 6px; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: #2f3542; }
+    button:hover { opacity: 0.9; }
+    #viewport { flex: 1; position: relative; }
+    #hint {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: #0008; padding: 6px 14px; border-radius: 20px;
+      font-size: 0.78rem; color: #cbd2df; pointer-events: none;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="sidebar">
+    <div>
+      <h1>Roblox Face Decal Tester</h1>
+      <p class="sub">Preview transparent PNG faces locally without uploading.</p>
+    </div>
+
+    <div class="control-group">
+      <label for="fileInput">Upload Face PNG</label>
+      <input type="file" id="fileInput" accept="image/png, image/webp, image/jpeg" />
+    </div>
+
+    <div class="control-group">
+      <label for="skinColor">Head Skin Tone</label>
+      <input type="color" id="skinColor" value="#f5cd30" />
+      <div class="swatches">
+        <div class="swatch" style="background:#f5cd30" title="Classic Yellow" data-color="#f5cd30"></div>
+        <div class="swatch" style="background:#f8d9c6" title="Light" data-color="#f8d9c6"></div>
+        <div class="swatch" style="background:#e0ac8b" title="Medium" data-color="#e0ac8b"></div>
+        <div class="swatch" style="background:#a36b4f" title="Tan" data-color="#a36b4f"></div>
+        <div class="swatch" style="background:#5c3c2e" title="Dark" data-color="#5c3c2e"></div>
+        <div class="swatch" style="background:#a3a2a5" title="Grey" data-color="#a3a2a5"></div>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>Face Scale <span id="scaleVal">1.00x</span></label>
+      <input type="range" id="scaleRange" min="0.5" max="1.5" step="0.01" value="1" />
+
+      <label>Horizontal Offset (X) <span id="offsetXVal">0</span></label>
+      <input type="range" id="offsetXRange" min="-150" max="150" step="1" value="0" />
+
+      <label>Vertical Offset (Y) <span id="offsetYVal">0</span></label>
+      <input type="range" id="offsetYRange" min="-150" max="150" step="1" value="0" />
+    </div>
+
+    <div class="control-group">
+      <label>
+        <span>Show Alignment Grid</span>
+        <input type="checkbox" id="gridToggle" />
+      </label>
+    </div>
+
+    <button class="secondary" id="resetBtn">Reset Position & Camera</button>
+  </div>
+
+  <div id="viewport">
+    <div id="hint">Left-click + drag to rotate • Scroll to zoom • Right-click to pan</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- Scene Setup ---
+    const container = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x121418);
+
+    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(0, 0.2, 4.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // --- Lighting ---
+    scene.add(new THREE.AmbientLight(0xffffff, 1.3));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    dirLight.position.set(3, 5, 4);
+    scene.add(dirLight);
+    const backLight = new THREE.DirectionalLight(0xffffff, 0.5);
+    backLight.position.set(-3, -2, -4);
+    scene.add(backLight);
+
+    // --- Dynamic Texture Canvas (Wraps around the cylinder side) ---
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = 2048;
+    texCanvas.height = 512;
+    const ctx = texCanvas.getContext('2d');
+
+    const headTexture = new THREE.CanvasTexture(texCanvas);
+    headTexture.colorSpace = THREE.SRGBColorSpace;
+    headTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+    // --- Roblox Classic Head Geometry (Lathe with Beveled Top/Bottom) ---
+    const points = [
+      new THREE.Vector2(0.0, -0.62),
+      new THREE.Vector2(0.46, -0.62),
+      new THREE.Vector2(0.58, -0.50),
+      new THREE.Vector2(0.58,  0.50),
+      new THREE.Vector2(0.46,  0.62),
+      new THREE.Vector2(0.0,   0.62)
+    ];
+    const headGeo = new THREE.LatheGeometry(points, 64);
+    // Rotate UVs so the center of the canvas (u = 0.5) faces +Z (toward the camera)
+    headGeo.rotateY(-Math.PI / 2);
+
+    const headMat = new THREE.MeshStandardMaterial({
+      map: headTexture,
+      roughness: 0.45,
+      metalness: 0.05
+    });
+    const headMesh = new THREE.Mesh(headGeo, headMat);
+    scene.add(headMesh);
+
+    // --- State & Default Face ---
+    const state = {
+      skinColor: '#f5cd30',
+      scale: 1.0,
+      offsetX: 0,
+      offsetY: 0,
+      showGrid: false,
+      faceImg: null
+    };
+
+    // Draw a starter classic smile onto an offscreen image
+    function createDefaultFace() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#111';
+      // Eyes
+      g.beginPath(); g.ellipse(185, 205, 22, 30, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(327, 205, 22, 30, 0, 0, Math.PI * 2); g.fill();
+      // Eye shine
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(178, 195, 7, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(320, 195, 7, 0, Math.PI * 2); g.fill();
+      // Smile
+      g.strokeStyle = '#111';
+      g.lineWidth = 18;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.arc(256, 255, 85, 0.22 * Math.PI, 0.78 * Math.PI);
+      g.stroke();
+      return c;
+    }
+    state.faceImg = createDefaultFace();
+
+    // --- Render Decal onto Head Texture ---
+    function updateTexture() {
+      ctx.fillStyle = state.skinColor;
+      ctx.fillRect(0, 0, texCanvas.width, texCanvas.height);
+
+      // Front face zone is centered at x = 1024, y = 256 (approx 512x512 area on cylinder front)
+      const baseSize = 440 * state.scale;
+      const centerX = texCanvas.width / 2 + state.offsetX;
+      const centerY = texCanvas.height / 2 + state.offsetY;
+
+      if (state.faceImg) {
+        ctx.drawImage(
+          state.faceImg,
+          centerX - baseSize / 2,
+          centerY - baseSize / 2,
+          baseSize,
+          baseSize
+        );
+      }
+
+      if (state.showGrid) {
+        ctx.strokeStyle = 'rgba(0, 200, 255, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(texCanvas.width / 2 - 220, 36, 440, 440);
+        ctx.beginPath();
+        ctx.moveTo(texCanvas.width / 2, 0);
+        ctx.lineTo(texCanvas.width / 2, texCanvas.height);
+        ctx.moveTo(0, texCanvas.height / 2);
+        ctx.lineTo(texCanvas.width, texCanvas.height / 2);
+        ctx.stroke();
+      }
+
+      headTexture.needsUpdate = true;
+    }
+
+    updateTexture();
+
+    // --- UI Event Listeners ---
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        state.faceImg = img;
+        updateTexture();
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    const skinInput = document.getElementById('skinColor');
+    skinInput.addEventListener('input', (e) => {
+      state.skinColor = e.target.value;
+      updateTexture();
+    });
+
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        state.skinColor = sw.dataset.color;
+        skinInput.value = state.skinColor;
+        updateTexture();
+      });
+    });
+
+    document.getElementById('scaleRange').addEventListener('input', (e) => {
+      state.scale = parseFloat(e.target.value);
+      document.getElementById('scaleVal').textContent = state.scale.toFixed(2) + 'x';
+      updateTexture();
+    });
+
+    document.getElementById('offsetXRange').addEventListener('input', (e) => {
+      state.offsetX = parseInt(e.target.value, 10);
+      document.getElementById('offsetXVal').textContent = state.offsetX;
+      updateTexture();
+    });
+
+    document.getElementById('offsetYRange').addEventListener('input', (e) => {
+      state.offsetY = parseInt(e.target.value, 10);
+      document.getElementById('offsetYVal').textContent = state.offsetY;
+      updateTexture();
+    });
+
+    document.getElementById('gridToggle').addEventListener('change', (e) => {
+      state.showGrid = e.target.checked;
+      updateTexture();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state.scale = 1; state.offsetX = 0; state.offsetY = 0;
+      document.getElementById('scaleRange').value = 1;
+      document.getElementById('offsetXRange').value = 0;
+      document.getElementById('offsetYRange').value = 0;
+      document.getElementById('scaleVal').textContent = '1.00x';
+      document.getElementById('offsetXVal').textContent = '0';
+      document.getElementById('offsetYVal').textContent = '0';
+      camera.position.set(0, 0.2, 4.2);
+      controls.target.set(0, 0, 0);
+      updateTexture();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
