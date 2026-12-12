@@ -60,8 +60,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
       }
     }
   </script>
@@ -126,7 +126,7 @@
     scene.background = new THREE.Color(0x121418);
 
     const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 100);
-    camera.position.set(0, 0.2, 4.2);
+    camera.position.set(0, 0.2, 5.2);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -156,17 +156,44 @@
     headTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
     // --- Roblox Classic Head Geometry (Lathe with Beveled Top/Bottom) ---
+    const headRadius = 0.58;
+    const headHeight = 1.24;
+    const cornerRadius = 0.20;
+    const topFlatRadius = headRadius - cornerRadius;
+    const sideHalfHeight = headHeight / 2 - cornerRadius;
     const points = [
-      new THREE.Vector2(0.0, -0.62),
-      new THREE.Vector2(0.46, -0.62),
-      new THREE.Vector2(0.58, -0.50),
-      new THREE.Vector2(0.58,  0.50),
-      new THREE.Vector2(0.46,  0.62),
-      new THREE.Vector2(0.0,   0.62)
+      new THREE.Vector2(0.0, -headHeight / 2),
+      new THREE.Vector2(topFlatRadius, -headHeight / 2)
     ];
+    const cornerSegments = 12;
+    for (let i = 1; i <= cornerSegments; i++) {
+      const angle = (Math.PI / 2) * (1 - i / cornerSegments);
+      points.push(new THREE.Vector2(
+        topFlatRadius + cornerRadius * Math.cos(angle),
+        -sideHalfHeight - cornerRadius * Math.sin(angle)
+      ));
+    }
+    points.push(new THREE.Vector2(headRadius, sideHalfHeight));
+    for (let i = 1; i <= cornerSegments; i++) {
+      const angle = (Math.PI / 2) * (i / cornerSegments);
+      points.push(new THREE.Vector2(
+        topFlatRadius + cornerRadius * Math.cos(angle),
+        sideHalfHeight + cornerRadius * Math.sin(angle)
+      ));
+    }
+    points.push(new THREE.Vector2(0.0, headHeight / 2));
     const headGeo = new THREE.LatheGeometry(points, 64);
-    // Rotate UVs so the center of the canvas (u = 0.5) faces +Z (toward the camera)
-    headGeo.rotateY(-Math.PI / 2);
+    const headPositions = headGeo.getAttribute('position');
+    const headUvs = headGeo.getAttribute('uv');
+    for (let i = 0; i < headUvs.count; i++) {
+      headUvs.setY(i, (headPositions.getY(i) + headHeight / 2) / headHeight);
+    }
+    headUvs.needsUpdate = true;
+    // Put the center of the face texture on the front of the head (+Z).
+    headGeo.rotateY(Math.PI);
+    const horizontalPixelScale =
+      (headHeight / texCanvas.height) /
+      ((2 * Math.PI * headRadius) / texCanvas.width);
 
     const headMat = new THREE.MeshStandardMaterial({
       map: headTexture,
@@ -216,16 +243,18 @@
       ctx.fillRect(0, 0, texCanvas.width, texCanvas.height);
 
       // Front face zone is centered at x = 1024, y = 256 (approx 512x512 area on cylinder front)
-      const baseSize = 440 * state.scale;
+      const baseSize = 512 * state.scale;
       const centerX = texCanvas.width / 2 + state.offsetX;
       const centerY = texCanvas.height / 2 + state.offsetY;
 
       if (state.faceImg) {
+        const faceWidth =
+          baseSize * (state.faceImg.width / state.faceImg.height) * horizontalPixelScale;
         ctx.drawImage(
           state.faceImg,
-          centerX - baseSize / 2,
+          centerX - faceWidth / 2,
           centerY - baseSize / 2,
-          baseSize,
+          faceWidth,
           baseSize
         );
       }
@@ -233,7 +262,14 @@
       if (state.showGrid) {
         ctx.strokeStyle = 'rgba(0, 200, 255, 0.5)';
         ctx.lineWidth = 2;
-        ctx.strokeRect(texCanvas.width / 2 - 220, 36, 440, 440);
+        const gridHeight = 512;
+        const gridWidth = gridHeight * horizontalPixelScale;
+        ctx.strokeRect(
+          texCanvas.width / 2 - gridWidth / 2,
+          texCanvas.height / 2 - gridHeight / 2,
+          gridWidth,
+          gridHeight
+        );
         ctx.beginPath();
         ctx.moveTo(texCanvas.width / 2, 0);
         ctx.lineTo(texCanvas.width / 2, texCanvas.height);
@@ -304,7 +340,7 @@
       document.getElementById('scaleVal').textContent = '1.00x';
       document.getElementById('offsetXVal').textContent = '0';
       document.getElementById('offsetYVal').textContent = '0';
-      camera.position.set(0, 0.2, 4.2);
+      camera.position.set(0, 0.2, 5.2);
       controls.target.set(0, 0, 0);
       updateTexture();
     });
