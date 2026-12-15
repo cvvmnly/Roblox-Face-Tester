@@ -58,6 +58,124 @@
       background: #0008; padding: 6px 14px; border-radius: 20px;
       font-size: 0.78rem; color: #cbd2df; pointer-events: none;
     }
+
+    @media (max-width: 700px) {
+      body {
+        flex-direction: column-reverse;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      #viewport {
+        width: 100%;
+        height: 54%;
+        min-height: 280px;
+        flex: none;
+      }
+      #sidebar {
+        width: 100%;
+        height: 46%;
+        min-height: 220px;
+        flex: none;
+        border-right: 0;
+        border-top: 1px solid #343944;
+        border-radius: 18px 18px 0 0;
+        padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+        gap: 9px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+      #sidebar::before {
+        content: "";
+        width: 36px;
+        height: 4px;
+        margin: 0 auto 1px;
+        border-radius: 999px;
+        background: #4a5060;
+      }
+      #sidebar > div:first-child {
+        text-align: center;
+      }
+      h1 {
+        font-size: 1rem;
+      }
+      p.sub {
+        display: none;
+      }
+      .control-group {
+        padding: 9px 10px;
+        gap: 5px;
+        border-radius: 10px;
+      }
+      .face-controls {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 12px;
+      }
+      .face-controls label,
+      .face-controls input {
+        grid-column: auto;
+      }
+      .face-controls label {
+        display: block;
+        text-align: center;
+        margin-bottom: 2px;
+      }
+      .face-controls label span {
+        display: block;
+      }
+      .face-controls label:nth-of-type(1) { grid-column: 1; grid-row: 1; }
+      .face-controls label:nth-of-type(2) { grid-column: 2; grid-row: 1; }
+      .face-controls label:nth-of-type(3) { grid-column: 3; grid-row: 1; }
+      .face-controls input:nth-of-type(1) { grid-column: 1; grid-row: 2; }
+      .face-controls input:nth-of-type(2) { grid-column: 2; grid-row: 2; }
+      .face-controls input:nth-of-type(3) { grid-column: 3; grid-row: 2; }
+      .swatches {
+        grid-template-columns: repeat(auto-fit, minmax(34px, 34px));
+        gap: 7px;
+      }
+      .swatch {
+        width: 34px;
+        height: 34px;
+      }
+      input[type="range"] {
+        height: 24px;
+      }
+      input[type="file"] {
+        max-width: 100%;
+      }
+      button {
+        min-height: 42px;
+      }
+      #hint {
+        bottom: 9px;
+        max-width: calc(100% - 24px);
+        white-space: nowrap;
+        font-size: 0.72rem;
+      }
+    }
+
+    @media (max-width: 700px) and (orientation: landscape) {
+      body {
+        flex-direction: row;
+      }
+      #viewport {
+        order: 1;
+        width: 58%;
+        height: 100%;
+        min-height: 0;
+      }
+      #sidebar {
+        order: 2;
+        width: 42%;
+        height: 100%;
+        min-height: 0;
+        border-top: 0;
+        border-left: 1px solid #343944;
+        border-radius: 0;
+      }
+    }
   </style>
   <script type="importmap">
     {
@@ -92,7 +210,7 @@
       <div class="swatches" id="swatches" role="group" aria-label="Skin tone colors"></div>
     </div>
 
-    <div class="control-group">
+    <div class="control-group face-controls">
       <label>Face Scale <span id="scaleVal">1.00x</span></label>
       <input type="range" id="scaleRange" min="0.5" max="1.5" step="0.01" value="1" />
 
@@ -123,6 +241,15 @@
 
     // --- Scene Setup ---
     const container = document.getElementById('viewport');
+    const hint = document.getElementById('hint');
+    const mobileHint = window.matchMedia('(max-width: 700px)');
+    function updateHint() {
+      hint.textContent = mobileHint.matches
+        ? 'Drag to rotate • Pinch to zoom'
+        : 'Left-click + drag to rotate • Scroll to zoom • Right-click to pan';
+    }
+    updateHint();
+    mobileHint.addEventListener('change', updateHint);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x121418);
 
